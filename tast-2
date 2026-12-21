@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ศูนย์รวมแจ้งของหาย - Lost & Found</title>
+    <!-- โหลด Tailwind CSS สำหรับตกแต่งหน้าเว็บ -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ Kanit และ Inter เพื่อความสวยงามและอ่านง่าย -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- โหลด Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Kanit', 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* แอนิเมชันสำหรับ Modal */
+        .modal-enter {
+            animation: modalFadeIn 0.2s ease-out forwards;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- ส่วนหัว (Navbar) -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- โลโก้ -->
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-indigo-200">
+                    <i data-lucide="search-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-semibold text-lg leading-tight text-slate-900">Lost & Found</h1>
+                    <p class="text-[11px] text-slate-500 leading-none">ศูนย์รวมแจ้งของหาย-ของที่พบ</p>
+                </div>
+            </div>
+
+            <!-- ปุ่มแจ้งรายการใหม่ -->
+            <button onclick="openModal()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 transition-all text-white px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 shadow-sm shadow-indigo-200">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                <span>แจ้งของหาย / พบของ</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ส่วนเนื้อหาหลัก (Main Content) -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- แถบสรุปสถิติและตัวกรอง -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm mb-8 flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center">
+            <!-- ตัวกรองประเภท (Tabs) -->
+            <div class="flex p-1 bg-slate-100 rounded-xl w-full md:w-auto overflow-x-auto">
+                <button onclick="setFilter('all')" id="filter-all" class="filter-btn flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-medium transition-all bg-white text-indigo-600 shadow-sm">
+                    ทั้งหมด (<span id="count-all">0</span>)
+                </button>
+                <button onclick="setFilter('lost')" id="filter-lost" class="filter-btn flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
+                    ตามหาของหาย (<span id="count-lost">0</span>)
+                </button>
+                <button onclick="setFilter('found')" id="filter-found" class="filter-btn flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
+                    พบของแล้ว (<span id="count-found">0</span>)
+                </button>
+            </div>
+
+            <!-- ช่องค้นหา -->
+            <div class="relative w-full md:w-72">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="searchInput" oninput="renderItems()" placeholder="ค้นหาชื่อสิ่งของ, สถานที่..." 
+                    class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+            </div>
+        </div>
+
+        <!-- พื้นที่แสดงรายการ (Grid) -->
+        <div id="itemsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- รายการจะถูกแทรกที่นี่ด้วย JavaScript -->
+        </div>
+
+        <!-- สถานะว่างเปล่า (Empty State) - แสดงเมื่อยังไม่มีรายการแจ้ง -->
+        <div id="emptyState" class="bg-white border border-dashed border-slate-300 rounded-3xl p-12 sm:p-16 text-center flex flex-col items-center justify-center my-4">
+            <div class="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mb-4 border border-slate-100">
+                <i data-lucide="inbox" class="w-10 h-10 text-slate-400"></i>
+            </div>
+            <h2 class="text-xl font-semibold text-slate-800 mb-2">ยังไม่มีรายการแจ้งของหายในขณะนี้</h2>
+            <p class="text-slate-500 text-sm max-w-md mb-6">
+                ระบบพร้อมใช้งานแล้ว หากคุณทำสิ่งของสูญหาย หรือเก็บสิ่งของของผู้อื่นได้ สามารถกดปุ่มด้านล่างเพื่อประกาศแจ้งได้ทันที
+            </p>
+            <button onclick="openModal()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 transition-all text-white px-6 py-3 rounded-xl text-sm font-medium flex items-center gap-2 shadow-md shadow-indigo-200">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>เริ่มแจ้งรายการแรก</span>
+            </button>
+        </div>
+
+    </main>
+
+    <!-- ส่วนท้าย (Footer) -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 text-center text-sm text-slate-500">
+            <p>© 2026 ศูนย์รวมแจ้งของหาย-ของที่พบ (Lost & Found Hub)</p>
+            <p class="text-xs text-slate-400 mt-1">หมายเหตุ: ข้อมูลในเวอร์ชันนี้ถูกเก็บไว้ในหน่วยความจำชั่วคราว (เมื่อรีเฟรชหน้าเว็บข้อมูลจะถูกรีเซ็ต)</p>
+        </div>
+    </footer>
+
+    <!-- หน้าต่าง Modal สำหรับเพิ่มรายการใหม่ -->
+    <div id="addModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden modal-enter flex flex-col max-h-[90vh]">
+            <!-- หัว Modal -->
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <h3 class="font-semibold text-lg text-slate-900 flex items-center gap-2">
+                    <i data-lucide="file-plus-2" class="w-5 h-5 text-indigo-600"></i>
+                    <span>แบบฟอร์มแจ้งของหาย / พบของ</span>
+                </h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-200/50 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- ฟอร์ม -->
+            <form id="itemForm" onsubmit="handleFormSubmit(event)" class="p-6 overflow-y-auto space-y-4">
+                
+                <!-- ประเภทการแจ้ง -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-2">ประเภทการแจ้ง <span class="text-rose-500">*</span></label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="type" value="lost" checked class="peer sr-only">
+                            <div class="p-3 rounded-xl border border-slate-200 text-center text-sm font-medium text-slate-600 peer-checked:border-rose-500 peer-checked:bg-rose-50 peer-checked:text-rose-600 transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                                ตามหาของหาย
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="type" value="found" class="peer sr-only">
+                            <div class="p-3 rounded-xl border border-slate-200 text-center text-sm font-medium text-slate-600 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-600 transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                พบของแล้ว
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- ชื่อสิ่งของ -->
+                <div>
+                    <label for="title" class="block text-sm font-medium text-slate-700 mb-1">ชื่อสิ่งของ <span class="text-rose-500">*</span></label>
+                    <input type="text" id="title" required placeholder="เช่น กระเป๋าสตางค์สีดำ, กุญแจรถ Honda" 
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                </div>
+
+                <!-- สถานที่ -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="location" class="block text-sm font-medium text-slate-700 mb-1">สถานที่ <span class="text-rose-500">*</span></label>
+                        <input type="text" id="location" required placeholder="เช่น โรงอาหาร, ตึก A ชั้น 2" 
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                    </div>
+                    <div>
+                        <label for="date" class="block text-sm font-medium text-slate-700 mb-1">วันที่ <span class="text-rose-500">*</span></label>
+                        <input type="date" id="date" required 
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                    </div>
+                </div>
+
+                <!-- รายละเอียดเพิ่มเติม -->
+                <div>
+                    <label for="description" class="block text-sm font-medium text-slate-700 mb-1">รายละเอียด / ลักษณะเด่น</label>
+                    <textarea id="description" rows="3" placeholder="ระบุสี ยี่ห้อ ตำหนิ หรือสิ่งที่อยู่ภายใน..." 
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all resize-none"></textarea>
+                </div>
+
+                <!-- ช่องทางติดต่อ -->
+                <div>
+                    <label for="contact" class="block text-sm font-medium text-slate-700 mb-1">ช่องทางติดต่อกลับ <span class="text-rose-500">*</span></label>
+                    <input type="text" id="contact" required placeholder="เช่น เบอร์โทร, Line ID, หรือชื่อผู้แจ้ง" 
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                </div>
+
+                <!-- ปุ่มกดในฟอร์ม -->
+                <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal()" class="px-5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-200 transition-all active:scale-95">
+                        บันทึกข้อมูล
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- กล่องข้อความแจ้งเตือน (Toast Notification) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm">
+            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toastMessage">บันทึกข้อมูลเรียบร้อยแล้ว</span>
+        </div>
+    </div>
+
+    <script>
+        // เก็บข้อมูลรายการทั้งหมดในหน่วยความจำ (เริ่มต้นเป็น Array ว่าง ยังไม่มีการแจ้งอะไร)
+        let items = [];
+        let currentFilter = 'all';
+
+        // กำหนดวันที่เริ่มต้นในฟอร์มเป็นวันนี้
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('date').value = today;
+            lucide.createIcons();
+            renderItems();
+        });
+
+        // ฟังก์ชันเปิด Modal
+        function openModal() {
+            const modal = document.getElementById('addModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // ฟังก์ชันปิด Modal
+        function closeModal() {
+            const modal = document.getElementById('addModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('itemForm').reset();
+            document.getElementById('date').value = new Date().toISOString().split('T')[0];
+        }
+
+        // ฟังก์ชันแสดง Toast แจ้งเตือน
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // ฟังก์ชันเปลี่ยนตัวกรอง
+        function setFilter(filter) {
+            currentFilter = filter;
+            
+            // อัปเดตสไตล์ปุ่ม Tab
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+                btn.classList.add('text-slate-600', 'hover:text-slate-900');
+            });
+            const activeBtn = document.getElementById(`filter-${filter}`);
+            activeBtn.classList.remove('text-slate-600', 'hover:text-slate-900');
+            activeBtn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+
+            renderItems();
+        }
+
+        // ฟังก์ชันเมื่อกดส่งฟอร์ม
+        function handleFormSubmit(event) {
+            event.preventDefault();
+
+            const type = document.querySelector('input[name="type"]:checked').value;
+            const title = document.getElementById('title').value.trim();
+            const location = document.getElementById('location').value.trim();
+            const date = document.getElementById('date').value;
+            const description = document.getElementById('description').value.trim();
+            const contact = document.getElementById('contact').value.trim();
+
+            const newItem = {
+                id: Date.now().toString(),
+                type,
+                title,
+                location,
+                date,
+                description: description || 'ไม่ได้ระบุรายละเอียดเพิ่มเติม',
+                contact,
+                createdAt: new Date()
+            };
+
+            // เพิ่มรายการใหม่ไว้ด้านบนสุด
+            items.unshift(newItem);
+            
+            closeModal();
+            renderItems();
+            showToast(type === 'lost' ? 'เพิ่มประกาศตามหาของหายแล้ว' : 'เพิ่มประกาศพบสิ่งของแล้ว');
+        }
+
+        // ฟังก์ชันลบรายการ
+        function deleteItem(id) {
+            items = items.filter(item => item.id !== id);
+            renderItems();
+            showToast('ลบรายการเรียบร้อยแล้ว');
+        }
+
+        // ฟังก์ชันแปลงวันที่ให้เป็นรูปแบบไทยสั้นๆ
+        function formatDateThai(dateString) {
+            if (!dateString) return '-';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('th-TH', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric'
+            });
+        }
+
+        // ฟังก์ชันแสดงผลรายการทั้งหมด
+        function renderItems() {
+            const grid = document.getElementById('itemsGrid');
+            const emptyState = document.getElementById('emptyState');
+            const searchQuery = document.getElementById('searchInput').value.toLowerCase().trim();
+
+            // อัปเดตตัวเลขจำนวนรายการบน Tabs
+            document.getElementById('count-all').textContent = items.length;
+            document.getElementById('count-lost').textContent = items.filter(i => i.type === 'lost').length;
+            document.getElementById('count-found').textContent = items.filter(i => i.type === 'found').length;
+
+            // กรองข้อมูลตาม Tab และคำค้นหา
+            const filteredItems = items.filter(item => {
+                const matchesFilter = currentFilter === 'all' || item.type === currentFilter;
+                const matchesSearch = item.title.toLowerCase().includes(searchQuery) ||
+                                      item.location.toLowerCase().includes(searchQuery) ||
+                                      item.description.toLowerCase().includes(searchQuery);
+                return matchesFilter && matchesSearch;
+            });
+
+            // จัดการการแสดงผล Empty State
+            if (filteredItems.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                
+                // ปรับข้อความ Empty state กรณีมีการค้นหาแต่ไม่พบ
+                const titleEl = emptyState.querySelector('h2');
+                const descEl = emptyState.querySelector('p');
+                if (items.length > 0) {
+                    titleEl.textContent = 'ไม่พบรายการที่ตรงกับการค้นหา';
+                    descEl.textContent = 'ลองเปลี่ยนคำค้นหา หรือเลือกดูรายการทั้งหมดในหมวดหมู่อื่น';
+                } else {
+                    titleEl.textContent = 'ยังไม่มีรายการแจ้งของหายในขณะนี้';
+                    descEl.textContent = 'ระบบพร้อมใช้งานแล้ว หากคุณทำสิ่งของสูญหาย หรือเก็บสิ่งของของผู้อื่นได้ สามารถกดปุ่มด้านล่างเพื่อประกาศแจ้งได้ทันที';
+                }
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            
+            // สร้าง HTML สำหรับแต่ละการ์ด
+            grid.innerHTML = filteredItems.map(item => {
+                const isLost = item.type === 'lost';
+                const badgeClass = isLost 
+                    ? 'bg-rose-50 text-rose-600 border-rose-200' 
+                    : 'bg-emerald-50 text-emerald-600 border-emerald-200';
+                const badgeText = isLost ? 'ตามหาของหาย' : 'พบของแล้ว';
+                const badgeIcon = isLost ? 'alert-circle' : 'check-circle-2';
+
+                return `
+                    <article class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
+                        <div class="p-5 flex-grow">
+                            <!-- แถบหัวการ์ด: สถานะและปุ่มลบ -->
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${badgeClass}">
+                                    <i data-lucide="${badgeIcon}" class="w-3.5 h-3.5"></i>
+                                    ${badgeText}
+                                </span>
+                                <button onclick="deleteItem('${item.id}')" title="ลบรายการนี้" class="text-slate-400 hover:text-rose-500 p-1 rounded-lg hover:bg-rose-50 transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <!-- ชื่อสิ่งของ -->
+                            <h3 class="text-lg font-semibold text-slate-900 mb-2 line-clamp-1">${escapeHTML(item.title)}</h3>
+                            
+                            <!-- รายละเอียด -->
+                            <p class="text-slate-600 text-sm mb-4 line-clamp-2">${escapeHTML(item.description)}</p>
+
+                            <!-- ข้อมูลสถานที่และวันที่ -->
+                            <div class="space-y-1.5 text-xs text-slate-500">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                    <span class="truncate">${escapeHTML(item.location)}</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                    <span>${formatDateThai(item.date)}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- แถบข้อมูลการติดต่อด้านล่าง -->
+                        <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center gap-2 text-xs text-slate-700 font-medium">
+                            <i data-lucide="phone-call" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>
+                            <span class="truncate">ติดต่อ: ${escapeHTML(item.contact)}</span>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            // สร้างไอคอน Lucide ใหม่สำหรับ HTML ที่เพิ่งแทรก
+            lucide.createIcons();
+        }
+
+        // ฟังก์ชันป้องกัน XSS
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, 
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag] || tag)
+            );
+        }
+
+        // ปิด Modal เมื่อคลิกพื้นหลังสีดำ
+        document.getElementById('addModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
